@@ -1,97 +1,144 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# BlindMatrix Offline-First Task Manager
 
-# Getting Started
+React Native CLI app implementing an offline-first task workflow with local SQLite persistence, Redux state management, and simulated server synchronization.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Features
 
-## Step 1: Start Metro
+- Add task
+- Edit task
+- Delete task
+- Mark complete/incomplete
+- List tasks with sync state indicators (`Synced` / `Pending Sync`)
+- Pull-to-refresh on task list
+- Inline form validation (required + regex + min/max length)
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Tech Stack
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- React Native (CLI)
+- React Navigation (native stack)
+- Redux Toolkit
+- Redux-Saga
+- SQLite (`react-native-sqlite-storage`)
+- NetInfo (`@react-native-community/netinfo`)
 
-```sh
-# Using npm
-npm start
+## Project Structure
 
-# OR using Yarn
-yarn start
+src/
+   constants/
+      strings.js
+   database/
+      sqliteService.js
+   navigation/
+      AppNavigator.js
+   redux/
+      store.js
+      tasksSlice.js
+      tasksSaga.js
+   screens/
+      AddEditTaskScreen/
+         index.js
+         styles.js
+      TaskListScreen/
+         index.js
+         styles.js
+      index.js
+   services/
+      apiSimulation.js
+   sync/
+      syncService.js
+   utils/
+      validation.js
 ```
 
-## Step 2: Build and run your app
+## Data Model
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+Each task stores:
 
-### Android
+- `id`
+- `title`
+- `description`
+- `status` (`Pending` or `Completed`)
+- `lastUpdated`
+- `sortUpdatedAt`
+- `isSynced` (`0` or `1`)
+- `deleted` (`0` or `1`)
+- `pendingAction` (`create` / `update` / `delete` / `null`)
 
-```sh
-# Using npm
+## Offline-First Architecture
+
+SQLite is the source of truth for reads and writes.
+
+1. User performs CRUD in UI.
+2. App writes immediately to SQLite.
+3. Record is marked unsynced (`isSynced = 0`).
+4. UI refreshes from local DB (works offline).
+5. When online, saga triggers sync and reconciles with server simulation.
+
+## Sync Flow
+
+Implemented in `src/sync/syncService.js` and handled by `src/redux/tasksSaga.js`.
+
+- Push local unsynced changes first.
+- Pull latest server snapshot.
+- Merge into SQLite.
+- Mark synced rows (`isSynced = 1`, `pendingAction = null`).
+- Refresh visible list from DB.
+
+The sync service uses a small guard (`syncInProgress` + `syncRequestedWhileRunning`) to avoid overlap and re-run once if new updates happen during an active sync.
+
+## Conflict Resolution
+
+If the same task is changed locally and on the server, we compare `lastUpdated`.
+
+- If local time is newer (or equal), we keep local and push it to server.
+- If server time is newer, we update local with server data.
+
+This keeps conflict handling predictable and easy to debug.
+
+## UI Fallback States
+
+- Empty list fallback: “No tasks yet. Add your first task.”
+- Sync/error fallback banner on list when sync/fetch fails: app continues showing local data.
+- Form validation fallback: inline field errors for invalid title/description.
+
+## Setup
+
+### Prerequisites
+
+- Node.js `>= 22.11.0`
+- Android Studio (only if running Android)
+- Xcode + CocoaPods (only if running iOS, macOS only)
+
+### Install
+
+```bash
+npm install
+cd ios && pod install && cd ..
+```
+
+### Run
+
+```bash
 npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+To start Metro manually:
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+```bash
+npm run start
+```
 
-## Step 3: Modify your app
+## Verification Checklist
 
-Now that you have successfully run the app, let's make changes!
+1. Launch offline.
+2. Add, edit, complete/incomplete, and delete tasks.
+3. Restart app and confirm persistence.
+4. Reconnect internet.
+5. Confirm pending items transition to synced.
+6. Confirm latest edits are retained after sync.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Notes
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+- Simulated API endpoints are in `src/services/apiSimulation.js` (`getTasks`, `createTask`, `updateTask`, `deleteTask`).
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
